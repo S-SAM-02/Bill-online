@@ -1,5 +1,7 @@
 const $ = id => document.getElementById(id);
 
+let lineItems = [{description:'', amount:''}];
+
 const fields = ['invoiceNo','invoiceDate','dueDate','clientName','clientUpi','project','service','paymentMethod','projectTotal','currentPayment','previousReceived','utr','transactionId','paymentDateTime','receivedIn','payerUpi','debitedFrom','recipient','recipientUpi','notes'];
 
 const HISTORY_KEY = 'samBillHistory';
@@ -47,10 +49,15 @@ function status(total,received){
   return 'Partially Paid';
 }
 function getData(){
-  const d={}; fields.forEach(f=>d[f]=$(f).value); return d;
+  const d={}; fields.forEach(f=>d[f]=$(f).value);
+  d.lineItems=lineItems.map(x=>({...x}));
+  d.projectTotal=String(lineItems.reduce((sum,x)=>sum+(Number(x.amount)||0),0));
+  return d;
 }
 function setData(d){
   fields.forEach(f=>{if(d[f]!==undefined)$(f).value=d[f];});
+  lineItems=Array.isArray(d.lineItems)&&d.lineItems.length?d.lineItems.map(x=>({description:String(x.description||''),amount:x.amount??''})):[{description:'',amount:''}];
+  renderItemEditor();
   render();
 }
 function totals(d=getData()){
@@ -60,6 +67,13 @@ function totals(d=getData()){
 }
 function render(){
   const d=getData(), t=totals(d);
+  $('projectTotal').value=t.total.toFixed(2);
+  $('itemsTotal').textContent=money(t.total);
+  const invoiceItems=$('invoiceItemsOut');
+  invoiceItems.innerHTML='';
+  const visibleItems=lineItems.filter(x=>String(x.description||'').trim() || Number(x.amount)>0);
+  if(!visibleItems.length){const empty=document.createElement('div');empty.className='invoice-item empty';empty.textContent='No charges added yet';invoiceItems.appendChild(empty);}
+  visibleItems.forEach(item=>{const row=document.createElement('div');row.className='invoice-item';const desc=document.createElement('span');desc.textContent=item.description||'—';const amount=document.createElement('b');amount.className='amount';amount.textContent=money(item.amount);row.append(desc,amount);invoiceItems.appendChild(row);});
   document.querySelectorAll('[data-out]').forEach(el=>{
     const k=el.dataset.out; let v=d[k]||'';
     if(k==='invoiceDate'||k==='dueDate')v=fmtDate(v);
@@ -114,7 +128,21 @@ function saveData(){
 function blankBill(){
   const d={};
   fields.forEach(f=>d[f]='');
+  d.lineItems=[{description:'',amount:''}];
   return d;
+}
+function renderItemEditor(){
+  const host=$('itemsEditor'); host.innerHTML='';
+  lineItems.forEach((item,index)=>{
+    const row=document.createElement('div'); row.className='item-edit-row';
+    const desc=document.createElement('input'); desc.type='text'; desc.placeholder='Description (e.g. Website development)'; desc.value=item.description||''; desc.setAttribute('aria-label','Charge description');
+    const amount=document.createElement('input'); amount.type='number'; amount.min='0'; amount.step='0.01'; amount.placeholder='Amount (₹)'; amount.value=item.amount??''; amount.setAttribute('aria-label','Charge amount');
+    const remove=document.createElement('button'); remove.type='button'; remove.className='btn danger remove-item'; remove.textContent='Remove';
+    desc.addEventListener('input',()=>{lineItems[index].description=desc.value;render();});
+    amount.addEventListener('input',()=>{lineItems[index].amount=amount.value;render();});
+    remove.addEventListener('click',()=>{lineItems.splice(index,1);if(!lineItems.length)lineItems.push({description:'',amount:''});renderItemEditor();render();});
+    row.append(desc,amount,remove);host.appendChild(row);
+  });
 }
 function clearNew(){
   localStorage.removeItem(SAVED_KEY);
@@ -497,7 +525,8 @@ $('ocrBtn').addEventListener('click',async()=>{
   }
 });
 
-fields.forEach(f=>$(f).addEventListener('input',render));
+fields.filter(f=>f!=='projectTotal').forEach(f=>$(f).addEventListener('input',render));
+$('addItemBtn').addEventListener('click',()=>{lineItems.push({description:'',amount:''});renderItemEditor();render();});
 $('generateBtn').addEventListener('click',()=>{if(validateBill()){render();toast('Bill generated — review the A4 preview before saving');}});
 $('saveBtn').addEventListener('click',saveData);
 $('clearBtn').addEventListener('click',clearNew);
