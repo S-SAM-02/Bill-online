@@ -204,13 +204,61 @@ function installHistoryPanel(){
   $('exportDataset').onclick=exportDataset;
   renderHistory();
 }
+async function ensureHtml2Pdf(){
+  if(typeof window.html2pdf==='function') return window.html2pdf;
+  const urls=[
+    'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js',
+    'https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js'
+  ];
+  for(const src of urls){
+    try{
+      await new Promise((resolve,reject)=>{
+        const script=document.createElement('script');
+        script.src=src;
+        script.async=true;
+        script.onload=resolve;
+        script.onerror=()=>{script.remove();reject(new Error('Could not load PDF library'));};
+        document.head.appendChild(script);
+      });
+      if(typeof window.html2pdf==='function') return window.html2pdf;
+    }catch(err){console.warn('PDF library source failed:',src,err);}
+  }
+  throw new Error('PDF download library is unavailable');
+}
 async function pdf(){
-  if(!validateBill())return;
-  render();
-  if(typeof html2pdf==='undefined'){toast('PDF library not loaded — use Print PDF');return;}
-  const el=$('invoicePreview');
-  const opt={margin:0,filename:($('invoiceNo').value||'SAM-Invoice')+'.pdf',image:{type:'jpeg',quality:.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}};
-  try{await html2pdf().set(opt).from(el).save();toast('PDF saved successfully');}catch(e){console.error(e);toast('PDF failed — use Print PDF');}
+  const button=$('downloadBtn');
+  const originalLabel=button.textContent;
+  button.disabled=true;
+  button.textContent='Preparing PDF…';
+  try{
+    render();
+    const makePdf=await ensureHtml2Pdf();
+    const el=$('invoicePreview');
+    const filename=(($('invoiceNo').value||'SAM-Invoice').trim().replace(/[^a-z0-9_-]+/gi,'-'))+'.pdf';
+    const opt={
+      margin:[8,8,8,8],
+      filename,
+      image:{type:'jpeg',quality:0.98},
+      html2canvas:{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,scrollY:0},
+      jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
+      pagebreak:{mode:['css','legacy'],avoid:['.invoice-item','.cell-row','.bar','.total','.balance-strip','.invoice-footer']}
+    };
+    await makePdf().set(opt).from(el).save();
+    toast('PDF download started');
+  }catch(e){
+    console.error('Save PDF failed:',e);
+    toast('Direct PDF failed. Opening Print PDF as a fallback.');
+    try{
+      render();
+      window.print();
+    }catch(printError){
+      console.error('Print fallback failed:',printError);
+      toast('PDF could not be created. Please try Print PDF.');
+    }
+  }finally{
+    button.disabled=false;
+    button.textContent=originalLabel;
+  }
 }
 function cleanOCRText(text){
   return String(text||'')
