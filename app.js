@@ -70,10 +70,16 @@ function render(){
   $('projectTotal').value=t.total.toFixed(2);
   $('itemsTotal').textContent=money(t.total);
   const invoiceItems=$('invoiceItemsOut');
-  invoiceItems.innerHTML='';
+  invoiceItems.querySelectorAll(':scope > .invoice-item').forEach(row=>row.remove());
+  const totalRow=invoiceItems.querySelector(':scope > .total');
   const visibleItems=lineItems.filter(x=>String(x.description||'').trim() || Number(x.amount)>0);
-  if(!visibleItems.length){const empty=document.createElement('div');empty.className='invoice-item empty';empty.textContent='No charges added yet';invoiceItems.appendChild(empty);}
-  visibleItems.forEach(item=>{const row=document.createElement('div');row.className='invoice-item';const desc=document.createElement('span');desc.textContent=item.description||'—';const amount=document.createElement('b');amount.className='amount';amount.textContent=money(item.amount);row.append(desc,amount);invoiceItems.appendChild(row);});
+  if(!visibleItems.length){const empty=document.createElement('div');empty.className='invoice-item empty';empty.textContent='No charges added yet';invoiceItems.insertBefore(empty,totalRow);}
+  visibleItems.forEach(item=>{
+    const row=document.createElement('div');row.className='invoice-item';
+    const desc=document.createElement('span');desc.textContent=item.description||'—';
+    const amount=document.createElement('b');amount.className='amount';amount.textContent=money(item.amount);
+    row.append(desc,amount);invoiceItems.insertBefore(row,totalRow);
+  });
   document.querySelectorAll('[data-out]').forEach(el=>{
     const k=el.dataset.out; let v=d[k]||'';
     if(k==='invoiceDate'||k==='dueDate')v=fmtDate(v);
