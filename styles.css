@@ -112,3 +112,50 @@
     page-break-inside:avoid !important;
   }
 }
+
+/* Invoice charges are direct full-width rows: one item per line, never side-by-side */
+.invoice .description-table{
+  display:block !important;
+  width:100% !important;
+  border:1px solid var(--line) !important;
+  border-top:0 !important;
+  margin-bottom:18px !important;
+}
+.invoice .description-table > .invoice-item{
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) 150px !important;
+  width:100% !important;
+  min-height:30px !important;
+  border-bottom:1px solid #cbd5e1 !important;
+  break-inside:avoid !important;
+  page-break-inside:avoid !important;
+}
+.invoice .description-table > .invoice-item > span{
+  display:block !important;
+  min-width:0 !important;
+  padding:7px 9px !important;
+  text-align:left !important;
+  white-space:normal !important;
+  overflow-wrap:anywhere !important;
+}
+.invoice .description-table > .invoice-item > b{
+  display:block !important;
+  min-width:0 !important;
+  padding:7px 9px !important;
+  text-align:right !important;
+  white-space:nowrap !important;
+}
+.invoice .description-table > .total{
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) 150px !important;
+  width:100% !important;
+  min-height:34px !important;
+  align-items:center !important;
+  background:#f2f5f8 !important;
+}
+.invoice .description-table > .total > b:first-child{text-align:left !important}
+.invoice .description-table > .total > b:last-child{text-align:right !important;white-space:nowrap !important;padding-right:9px !important}
+@media print{
+ .invoice .description-table{overflow:visible !important}
+ .invoice .description-table > .invoice-item{break-inside:avoid !important;page-break-inside:avoid !important}
+}
